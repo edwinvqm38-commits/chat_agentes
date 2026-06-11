@@ -57,7 +57,7 @@ export function routeToAgents(message: string, agents: AgentConfig[]) {
     .sort((a, b) => b.score - a.score);
 
   if (!scores.length) {
-    return (["PM"] as SpecialistAgentId[]).filter((id) => active.has(id));
+    return [];
   }
 
   const topScore = scores[0].score;

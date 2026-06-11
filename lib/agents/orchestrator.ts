@@ -111,6 +111,76 @@ function updateContextFromSynthesis(conversation: Conversation, synthesis: strin
   ]);
 }
 
+async function runGeneralConversation(
+  conversation: Conversation,
+  userMessage: string,
+  preferences: AgentPreferences,
+) {
+  const moderator = preferences.agents.find((agent) => agent.id === "MOD");
+  if (!moderator) {
+    throw new Error("No se encontró el agente moderador.");
+  }
+
+  const startedAt = Date.now();
+  let content: string;
+  let demoMode = false;
+  let metadata: ChatMessage["metadata"];
+
+  try {
+    const result = await llm.complete({
+      provider: preferences.provider,
+      model: moderator.model,
+      temperature: Math.max(0.35, moderator.temperature),
+      messages: [
+        {
+          role: "system",
+          content: `Eres el anfitrión de Oficina Técnica IA.
+Responde en español de forma natural, amable y breve.
+Si el usuario saluda, saluda y pregunta en qué proyecto o tema necesita apoyo.
+Si pregunta qué puedes hacer, explica en pocas líneas que puedes convocar agentes de ingeniería, gestión, riesgos, costos, calidad documental y entregables.
+No uses encabezados, listas técnicas, matrices, riesgos, recomendaciones formales ni síntesis consolidada salvo que el usuario plantee una consulta técnica concreta.
+No inventes información del proyecto.`,
+        },
+        {
+          role: "user",
+          content: `${formatContext(conversation)}\n\nMENSAJE ACTUAL:\n${userMessage}`,
+        },
+      ],
+    });
+    content = result.content;
+    metadata = {
+      provider: result.provider,
+      model: result.model,
+      durationMs: Date.now() - startedAt,
+      inputTokens: result.inputTokens,
+      outputTokens: result.outputTokens,
+    };
+  } catch (error) {
+    const demoEnabled = process.env.ENABLE_DEMO_MODE !== "false";
+    if (!(error instanceof MissingProviderKeyError) || !demoEnabled) throw error;
+    demoMode = true;
+    content =
+      "Hola, sí, aquí estoy. Cuéntame qué proyecto o tema necesitas revisar y convocaré a los especialistas adecuados.";
+    metadata = {
+      provider: "demo",
+      model: "demo-local",
+      durationMs: Date.now() - startedAt,
+    };
+  }
+
+  conversation.messages.push({
+    id: crypto.randomUUID(),
+    conversationId: conversation.id,
+    role: "agent",
+    agentId: "MOD",
+    content,
+    createdAt: new Date().toISOString(),
+    metadata,
+  });
+
+  return { selectedAgents: [] as SpecialistAgentId[], demoMode };
+}
+
 export async function orchestrate(
   conversation: Conversation,
   userMessage: string,
@@ -118,7 +188,7 @@ export async function orchestrate(
 ) {
   const selectedAgents = routeToAgents(userMessage, preferences.agents);
   if (!selectedAgents.length) {
-    throw new Error("No hay agentes activos disponibles para atender la consulta.");
+    return runGeneralConversation(conversation, userMessage, preferences);
   }
 
   let demoMode = false;
