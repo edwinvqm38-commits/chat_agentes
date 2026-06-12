@@ -9,7 +9,8 @@ import type {
   SpecialistAgentId,
 } from "@/lib/types";
 import { uniqueStrings } from "@/lib/utils";
-import { routeToAgents } from "./router";
+import { RESPONSE_FORMAT } from "./prompts";
+import { routeToAgents, shouldUseModerator } from "./router";
 
 const llm = new OpenAICompatibleProvider();
 
@@ -44,7 +45,10 @@ async function runAgent(
 ) {
   const startedAt = Date.now();
   const messages: LlmMessage[] = [
-    { role: "system", content: agent.systemPrompt },
+    {
+      role: "system",
+      content: `${agent.systemPrompt}\n\nPOLÍTICA ACTUAL DE RESPUESTA:\n${RESPONSE_FORMAT}`,
+    },
     {
       role: "user",
       content: `${formatContext(conversation)}\n\nCONSULTA ACTUAL:\n${userMessage}`,
@@ -213,7 +217,8 @@ export async function orchestrate(
   }
 
   const moderator = preferences.agents.find((agent) => agent.id === "MOD" && agent.active);
-  if (moderator) {
+  const needsModerator = shouldUseModerator(userMessage, selectedAgents);
+  if (moderator && needsModerator) {
     const specialistTranscript = specialistMessages
       .map((message) => `@${message.agentId}\n${message.content}`)
       .join("\n\n---\n\n");

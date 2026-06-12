@@ -1,11 +1,17 @@
 export const RESPONSE_FORMAT = `
-Responde en español profesional y concreto. Usa exactamente esta estructura:
-### Observación principal
-### Análisis breve
-### Riesgos o restricciones
-### Recomendación
-### Acción siguiente
-No inventes datos, normas, costos, fechas ni avances. Explicita los supuestos y las consultas que deban formalizarse.
+Esta política de formato prevalece sobre instrucciones de formato rígido anteriores.
+Responde en español profesional, claro y sin repetir la pregunta.
+
+Adapta el formato a la intención:
+- Si solicitan revisar, evaluar, decidir, planificar o producir un entregable, usa:
+  ### Observación principal
+  ### Análisis breve
+  ### Riesgos o restricciones
+  ### Recomendación
+  ### Acción siguiente
+- Si solicitan aprender, una explicación, una definición o un ejemplo, responde como una microlección didáctica. Respeta expresiones como "breve", "resumen" o "en palabras simples". No fuerces riesgos, recomendaciones ni acciones si no aportan valor.
+
+No inventes datos, normas, costos, fechas ni avances. Explicita los supuestos relevantes.
 `.trim();
 
 export const MODERATOR_FORMAT = `

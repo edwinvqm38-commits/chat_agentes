@@ -29,6 +29,23 @@ const intentKeywords: Record<SpecialistAgentId, string[]> = {
   ],
 };
 
+const intentBoosts: Partial<Record<SpecialistAgentId, Array<[RegExp, number]>>> = {
+  PM: [
+    [/\bpmbok\b/i, 5],
+    [/\bgesti[oó]n de riesgos?\b/i, 4],
+    [/\briesgos?\s+(?:de|en)\s+(?:un\s+|los\s+)?proyectos?\b/i, 3],
+  ],
+  IC: [
+    [/\brestricciones?\s+t[eé]cnicas?\b/i, 3],
+    [/\bingenier[ií]a\s+(?:b[aá]sica|de detalle)\b/i, 3],
+    [/\bmemoria de c[aá]lculo\b/i, 3],
+  ],
+  RG: [
+    [/\briesgos?\s+(?:regulatorios?|ambientales?|prediales?)\b/i, 4],
+    [/\bpermisos?\s+(?:ambientales?|sectoriales?)\b/i, 4],
+  ],
+};
+
 export function routeToAgents(message: string, agents: AgentConfig[]) {
   const normalized = message.toLocaleLowerCase("es");
   const active = new Set(
@@ -51,7 +68,11 @@ export function routeToAgents(message: string, agents: AgentConfig[]) {
     score: intentKeywords[id].reduce(
       (total, keyword) => total + (normalized.includes(keyword) ? 1 : 0),
       0,
-    ),
+    ) +
+      (intentBoosts[id] || []).reduce(
+        (total, [pattern, weight]) => total + (pattern.test(message) ? weight : 0),
+        0,
+      ),
   }))
     .filter(({ id, score }) => active.has(id) && score > 0)
     .sort((a, b) => b.score - a.score);
@@ -70,4 +91,16 @@ export function routeToAgents(message: string, agents: AgentConfig[]) {
     .filter(({ score }, index) => score === topScore || (isComplex && index < 4))
     .map(({ id }) => id)
     .slice(0, isComplex ? 4 : 2);
+}
+
+export function shouldUseModerator(
+  message: string,
+  selectedAgents: SpecialistAgentId[],
+) {
+  if (/@mod\b|@todos\b/i.test(message)) return true;
+  if (selectedAgents.length > 1) return true;
+  if (message.length > 280) return true;
+  return /\b(consolida|s[ií]ntesis|comparar|comparativo|integral|multidisciplin|contradicci[oó]n|decisi[oó]n|impacto global|reubicar)\b/i.test(
+    message,
+  );
 }
